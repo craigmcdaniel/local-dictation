@@ -1,0 +1,9 @@
+*
+!.gitignore
+!.dockerignore
+!Dockerfile
+!compose.yaml
+!server.py
+!index.html
+!README.md
+!prepare-model.py

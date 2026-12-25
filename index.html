@@ -1,0 +1,35 @@
+<!doctype html><meta charset=utf-8><title>Local Dictation</title>
+<style>body{background:#101c24;color:#edf6fa;font:18px system-ui;max-width:640px;margin:10vh auto;padding:20px}button,textarea{font:inherit;border:0;border-radius:10px;padding:14px}button{background:#70e0c6;cursor:pointer}textarea{box-sizing:border-box;width:100%;margin:20px 0}small{color:#9bc9ce}</style>
+<small>INFINITY / WHISPER BASE.EN</small><h1>Local dictation</h1>
+<button id="mic">Start recording</button> <span id="status">Ready</span>
+<textarea rows="8" placeholder="Your transcript appears here"></textarea>
+<button id="copy">Copy text</button>
+<script>
+const b=document.querySelector('#mic'),s=document.querySelector('#status'),t=document.querySelector('textarea')
+let rec,timer
+function reset(msg){b.disabled=false;b.textContent='Start recording';s.textContent=msg;rec=null}
+b.onclick=async()=>{
+ b.disabled=true
+ if(rec){clearTimeout(timer);rec.stop();return}
+ let stream
+ try{
+ stream=await navigator.mediaDevices.getUserMedia({audio:true})
+ rec=new MediaRecorder(stream)
+ const parts=[]
+ rec.ondataavailable=e=>parts.push(e.data)
+ rec.onstop=async()=>{
+ clearTimeout(timer);stream.getTracks().forEach(x=>x.stop());s.textContent='Transcribing locally...'
+ try{
+ const r=await fetch('/speech',{method:'POST',headers:{'X-Local':'1'},body:new Blob(parts)})
+ if(!r.ok)throw Error()
+ const {text}=await r.json()
+ if(text)t.value+=(t.value?' ':'')+text
+ reset(text?'Ready':'No speech detected')
+ }catch{reset('Transcription failed')}
+ }
+ rec.start();b.textContent='Stop';b.disabled=false;s.textContent='Recording (60 seconds max)'
+ timer=setTimeout(()=>b.click(),60000)
+ }catch{stream?.getTracks().forEach(x=>x.stop());reset('Check microphone access')}
+}
+document.querySelector('#copy').onclick=async()=>{await navigator.clipboard.writeText(t.value);s.textContent='Copied'}
+</script>
